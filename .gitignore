@@ -1,0 +1,6 @@
+# Watch app build output (pebble build)
+watch/build/
+watch/.lock-waf*
+# Desktop test output (fake phone logs, screenshots, received sessions)
+tools/out/
+__pycache__/

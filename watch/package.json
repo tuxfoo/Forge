@@ -1,0 +1,76 @@
+{
+  "name": "forge",
+  "author": "tuxfoo",
+  "version": "1.0.0",
+  "license": "GPL-3.0-or-later",
+  "keywords": [
+    "fitness",
+    "workout",
+    "group fitness",
+    "hiit",
+    "yoga",
+    "pilates",
+    "spin",
+    "heart rate"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Forge",
+    "uuid": "17479572-c73b-45cc-9c05-5a8bb13be91c",
+    "sdkVersion": "3",
+    "enableMultiJS": false,
+    "projectType": "native",
+    "targetPlatforms": [
+      "basalt",
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "capabilities": [],
+    "messageKeys": {
+      "CMD": 1,
+      "TS": 2,
+      "TPL_ID": 3,
+      "HR_BATCH": 7,
+      "KCAL": 8,
+      "TPL_COUNT": 9,
+      "TPL_INDEX": 10,
+      "TPL_DATA": 11,
+      "MSG": 12,
+      "ACT_TYPE": 13,
+      "PAUSED_SECS": 14,
+      "SESSION_ID": 15,
+      "AVG_HR": 16,
+      "HR_SLOT": 17
+    },
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        }
+      ]
+    },
+    "companionApp": {
+      "android": {
+        "url": "https://github.com/tuxfoo/Forge",
+        "apps": [
+          {
+            "package": "dev.tuxfoo.forge"
+          },
+          {
+            "package": "dev.tuxfoo.forge.debug"
+          }
+        ]
+      }
+    }
+  }
+}
