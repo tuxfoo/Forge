@@ -4,3 +4,7 @@ watch/.lock-waf*
 # Desktop test output (fake phone logs, screenshots, received sessions)
 tools/out/
 __pycache__/
+
+# Signing keys (never commit)
+*.jks
+*.keystore

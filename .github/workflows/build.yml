@@ -1,0 +1,147 @@
+# Builds the Android companion app (APK) and the Pebble watch app (PBW).
+# - Every push and pull request: both uploaded as workflow artifacts.
+# - Tags starting with "v" (e.g. v1.0.0): both also attached to a GitHub release.
+#
+# Signing: if the FORGE_DEBUG_KEYSTORE_BASE64 secret is set, the APK is signed with that
+# keystore (passwords "android", alias "androiddebugkey"), so it updates a Forge already
+# installed with the same key. Without it, the runner's throwaway debug key is used and the
+# APK only installs where Forge isn't installed yet.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PEBBLE_TOOL_VERSION: "5.3.0"
+  PEBBLE_SDK_VERSION: "4.44"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+
+      # Gradle caching via setup-java (open source).
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/**/gradle-wrapper.properties
+
+      - name: Use signing keystore from secret
+        env:
+          KEYSTORE_B64: ${{ secrets.FORGE_DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/forge-debug.keystore"
+            echo "DEBUG_KEYSTORE=$RUNNER_TEMP/forge-debug.keystore" >> local.properties
+            echo "Signing with the keystore from FORGE_DEBUG_KEYSTORE_BASE64."
+          else
+            echo "::warning::FORGE_DEBUG_KEYSTORE_BASE64 is not set: APK is signed with a throwaway key and can't update an existing install."
+          fi
+
+      - name: Unit tests and debug APK
+        run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+
+      - name: Name the APK
+        id: apk
+        run: |
+          name="forge-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: ${{ steps.apk.outputs.name }}
+          if-no-files-found: error
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-test-reports
+          path: android/app/build/reports/tests/
+          if-no-files-found: ignore
+
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: "3.12"
+
+      - name: Install pebble-tool
+        run: python -m pip install "pebble-tool==${PEBBLE_TOOL_VERSION}" uv
+
+      - name: Cache Pebble SDK
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/share/pebble-sdk
+          # The SDK's Python env points at this exact Python install, so key on its version too.
+          key: pebble-sdk-${{ env.PEBBLE_SDK_VERSION }}-tool-${{ env.PEBBLE_TOOL_VERSION }}-py${{ steps.python.outputs.python-version }}-${{ runner.os }}
+
+      - name: Install Pebble SDK
+        run: |
+          if pebble sdk list 2>/dev/null | grep -q "^${PEBBLE_SDK_VERSION}"; then
+            pebble sdk activate "$PEBBLE_SDK_VERSION"
+          else
+            yes | pebble sdk install "$PEBBLE_SDK_VERSION"
+          fi
+
+      - name: Build watch app
+        working-directory: watch
+        run: pebble build
+
+      - name: Name the PBW
+        id: pbw
+        run: |
+          name="forge-${GITHUB_REF_NAME//\//-}-${GITHUB_SHA::7}.pbw"
+          cp watch/build/watch.pbw "$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.pbw.outputs.name }}
+          path: ${{ steps.pbw.outputs.name }}
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [android, watch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            *.apk
+            *.pbw
+          generate_release_notes: true
