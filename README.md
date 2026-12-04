@@ -16,9 +16,13 @@ Emulator screenshots with made-up data.
 |---|---|
 | <img src="docs/screenshots/watch-classes.png" width="200" alt="Forge class list on the watch"> | <img src="docs/screenshots/watch-workout.png" width="200" alt="Forge workout screen with the large clock, elapsed time, heart rate and calories"> |
 
-| Finished class | History | Class details | Classes |
-|---|---|---|---|
-| <img src="docs/screenshots/phone-home.png" width="200" alt="A finished class with its intensity rating and Write to Health Connect"> | <img src="docs/screenshots/phone-history.png" width="200" alt="Body metrics and class history"> | <img src="docs/screenshots/phone-class-detail.png" width="200" alt="Heart-rate chart and Health Connect status of a class"> | <img src="docs/screenshots/phone-classes.png" width="200" alt="The list of classes shown on the watch"> |
+| Finished class | Past 7 days | History |
+|---|---|---|
+| <img src="docs/screenshots/phone-home.png" width="200" alt="A finished class compared with your usual HIIT class, with its intensity rating and Write to Health Connect"> | <img src="docs/screenshots/phone-week.png" width="200" alt="This week on the home screen: totals and each class from the past 7 days"> | <img src="docs/screenshots/phone-history.png" width="200" alt="History grouped by month with totals, filtered by class"> |
+
+| Class details | Classes |
+|---|---|
+| <img src="docs/screenshots/phone-class-detail.png" width="200" alt="Compared to usual, the intensity rating and the heart-rate chart of a class"> | <img src="docs/screenshots/phone-classes.png" width="200" alt="The list of classes shown on the watch"> |
 
 ## Download
 
@@ -43,8 +47,9 @@ Get the latest **phone app** (`.apk`) and **watch app** (`.pbw`) from **[Release
 **Phone**
 - **Classes:** edit the list the watch shows. Add your gym's class names (e.g. "BodyPump") and pick a type for each.
 - **Finished classes** (home screen): each new class from the watch, with an optional 1–10 intensity rating and *Write to Health Connect* / *Keep in Forge only*.
+- **Compared to usual:** when a class was clearly different from your recent ones, Forge says so, e.g. *"You burned 116 kcal more than usual for 50 minutes of HIIT"* or *"Your heart rate averaged 16 bpm higher than usual for HIIT"*. Typical classes get no message. See [Compared to usual](#compared-to-usual).
 - **Settings:** set sex and birth year (Health Connect doesn't store either) and fallback weight and height.
-- **History:** per-workout HR chart and calories. From a workout you can rate the intensity, *Write to Health Connect*, *Remove from Health Connect*, *Recalculate*, or delete it (which also removes it from Health Connect).
+- **History:** the home screen shows every class from the past 7 days with that week's totals; *See all history* lists every class by month, with each month's classes, calories and active time, and chips to show one class (e.g. only Spin). Each class has its HR chart and calories. From a workout you can rate the intensity, *Write to Health Connect*, *Remove from Health Connect*, *Recalculate*, or delete it (which also removes it from Health Connect).
 - **Editing a class** (pencil icon, on a Finished classes card or in History): change the name, type, date, start and end, e.g. if you forgot to stop it on the watch or picked the wrong class. Pauses inside the new times are kept, and time added outside the watch's recording counts as active. The watch's heart-rate log is never cut: heart rate outside the new times is just left out of the calories and Health Connect, so *Restore watch times* undoes the edit. Calories are recalculated, and a class already in Health Connect is updated there.
 
 ## Heart rate: recorded on the watch, uploaded complete
@@ -87,6 +92,13 @@ The app integrates second by second over active (unpaused) time:
 
 **Accuracy:** these are standard published methods, not a lab measurement. HR equations were built from steady cardio and tend to overestimate strength work (muscle tension raises HR more than oxygen use), and MET values are population averages.
 
+### Compared to usual
+
+- **Baseline:** your last 10 classes with the same name (e.g. "BodyPump"), using the median so one odd class doesn't skew it. With fewer than 3 earlier ones, all classes of that type (e.g. Strength / Circuit) are used instead. With fewer than 3 of those, nothing is said.
+- **Calories are compared per active minute**, so stopping a class early isn't "fewer calories than usual" just for being shorter. When the class was more than 10% shorter or longer than usual, the message names its length.
+- **Typical** (no message): calories within ±10% and average heart rate within ±4 bpm of usual.
+- Classes with under 80% heart-rate coverage (e.g. a strap problem) or under 10 minutes active are left out of the baseline and aren't compared.
+
 ## Building
 
 ```sh
@@ -126,7 +138,8 @@ $PY tools/fake_phone.py pending-test --start-anyway   # same, but start the thir
 ## Status
 
 - **Tested in the emulator:** watch UI (both layouts), background recording while the app is closed, full-log upload at finish, offline queueing with later upload, the waiting-to-sync list with Send now, and the full-storage warning.
-- **Unit tested:** calories, pauses, editing times, HR slot decoding, wire format, saved-data format.
+- **Unit tested:** calories, pauses, editing times, HR slot decoding, wire format, saved-data format, moving HR logs out of older history files, and the compared-to-usual rules.
+- **Tested in the Android emulator:** a year of made-up classes (340) upgraded from v1.0.0: history moved to the new format with a backup, History screen with month totals and class filters, compared-to-usual messages, rating and writing to Health Connect using the separate HR logs.
 - **Partly tested on hardware:** Gravel ↔ Android app messaging works (START reaches the phone, *Open on watch* works).
 - **Not yet tested on hardware:** a full class end to end after the data-loss fixes, Health Connect on a real device, and the background worker's battery cost on the Pebble Time 2.
 

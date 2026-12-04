@@ -15,8 +15,8 @@ android {
         applicationId = "dev.tuxfoo.forge"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     // Optional: sign debug builds with a specific keystore (DEBUG_KEYSTORE in local.properties),
