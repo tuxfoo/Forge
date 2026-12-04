@@ -63,6 +63,10 @@ object JsonCodec {
     }
 
     // ---- sessions ----
+    /** A class's heart-rate log, stored in its own file: flat [ts, bpm, ts, bpm, ...]. */
+    fun hrLog(list: List<HrSample>) = hr(list).toString()
+    fun hrLog(s: String) = hr(JSONArray(s))
+
     private fun hr(list: List<HrSample>): JSONArray {
         // Compact: flat [ts, bpm, ts, bpm, ...]
         val a = JSONArray()
@@ -112,7 +116,7 @@ object JsonCodec {
     fun completed(c: CompletedSession) = JSONObject()
         .put("id", c.sessionId).put("title", c.title).put("type", c.type.name)
         .put("start", c.start).put("end", c.end).put("active", c.activeSeconds)
-        .put("segments", c.segments.toArray { segment(it) }).put("hr", hr(c.hr))
+        .put("segments", c.segments.toArray { segment(it) })
         .put("cal", calories(c.calories)).putOpt2("rpe", c.rpe).put("reviewed", c.reviewed).put("sync", c.syncState.name).put("syncMsg", c.syncMessage)
         .putOpt2("recorded", c.recorded?.let { r ->
             JSONObject().put("start", r.start).put("end", r.end).put("segments", r.segments.toArray { segment(it) })
@@ -126,7 +130,6 @@ object JsonCodec {
         end = o.getLong("end"),
         activeSeconds = o.getLong("active"),
         segments = o.getJSONArray("segments").mapObjects { segment(it) },
-        hr = hr(o.optJSONArray("hr")),
         calories = calories(o.getJSONObject("cal")),
         rpe = o.optIntOrNull("rpe"),
         // Classes from older builds count as reviewed so they don't flood the home screen.
@@ -140,4 +143,11 @@ object JsonCodec {
 
     fun completedList(list: List<CompletedSession>) = list.toArray { completed(it) }.toString()
     fun completedList(s: String) = JSONArray(s).mapObjects { completed(it) }
+
+    /**
+     * Older builds kept each class's HR log inside history.json. Returns every class with the log
+     * it still carries (empty once migrated), so [dev.tuxfoo.forge.data.HistoryFiles] can move it out.
+     */
+    fun completedListWithLegacyHr(s: String): List<Pair<CompletedSession, List<HrSample>>> =
+        JSONArray(s).mapObjects { completed(it) to hr(it.optJSONArray("hr")) }
 }

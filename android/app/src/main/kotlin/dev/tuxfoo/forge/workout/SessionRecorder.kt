@@ -116,9 +116,11 @@ class SessionRecorder(
     /** HR for a class that was already saved (e.g. "Save now" on the phone, then the watch finished). */
     private suspend fun mergeLateHr(sessionId: Long, hr: List<HrSample>) = finalizeLock.withLock {
         val c = store.history.value.firstOrNull { it.sessionId == sessionId } ?: return@withLock
-        val merged = (hr + c.hr).distinctBy { it.ts }.sortedBy { it.ts }
-        if (merged.size == c.hr.size) return@withLock
-        val updated = c.copy(hr = merged, calories = CalorieEngine.calculate(person(), c.type, c.segments, merged, c.type.metForEffort(c.rpe)))
+        val old = store.hrLog(sessionId)
+        val merged = (hr + old).distinctBy { it.ts }.sortedBy { it.ts }
+        if (merged.size == old.size) return@withLock
+        store.saveHrLog(sessionId, merged)
+        val updated = c.copy(calories = CalorieEngine.calculate(person(), c.type, c.segments, merged, c.type.metForEffort(c.rpe)))
         store.upsertCompleted(updated)
         if (updated.syncState == SyncState.SYNCED) syncToHealth(updated)
     }
@@ -158,7 +160,7 @@ class SessionRecorder(
                     end = endTs,
                     segments = segments,
                     activeSeconds = Timeline.activeSeconds(segments),
-                    calories = CalorieEngine.calculate(person(), done.type, segments, done.hr, done.type.metForEffort(done.rpe)),
+                    calories = CalorieEngine.calculate(person(), done.type, segments, store.hrLog(sessionId), done.type.metForEffort(done.rpe)),
                 )
                 store.upsertCompleted(c)
                 if (c.syncState == SyncState.SYNCED) c = syncToHealth(c)
@@ -180,11 +182,11 @@ class SessionRecorder(
             end = endTs,
             activeSeconds = Timeline.activeSeconds(segments),
             segments = segments,
-            hr = a.hr,
             calories = calories,
             // Never written automatically: the user writes it from the home screen or History.
             syncState = SyncState.LOCAL,
         )
+        store.saveHrLog(sessionId, a.hr)   // log first: a saved summary always has its log
         store.upsertCompleted(completed)
         store.updateActive(sessionId) { null }
 
@@ -222,7 +224,7 @@ class SessionRecorder(
     /** Writes (or updates) one session in Health Connect. Only ever triggered by the user. */
     suspend fun syncToHealth(c: CompletedSession): CompletedSession {
         val updated = try {
-            val what = health.writeSession(c, store.settings.value)
+            val what = health.writeSession(c, store.hrLog(c.sessionId), store.settings.value)
             c.copy(syncState = SyncState.SYNCED, syncMessage = "Wrote $what", reviewed = true)
         } catch (e: SecurityException) {
             c.copy(syncState = SyncState.FAILED, syncMessage = "Health Connect write permission not granted")
@@ -241,7 +243,7 @@ class SessionRecorder(
     suspend fun recalculate(sessionId: Long): CompletedSession? {
         val c = store.history.value.firstOrNull { it.sessionId == sessionId } ?: return null
         refreshProfileQuietly()
-        val updated = c.copy(calories = CalorieEngine.calculate(person(), c.type, c.segments, c.hr, c.type.metForEffort(c.rpe)))
+        val updated = c.copy(calories = CalorieEngine.calculate(person(), c.type, c.segments, store.hrLog(sessionId), c.type.metForEffort(c.rpe)))
         store.upsertCompleted(updated)
         return if (c.syncState == SyncState.SYNCED) syncToHealth(updated) else updated
     }
@@ -255,7 +257,7 @@ class SessionRecorder(
         val r = rpe?.coerceIn(ActivityType.EFFORT_MIN, ActivityType.EFFORT_MAX)
         val updated = c.copy(
             rpe = r,
-            calories = CalorieEngine.calculate(person(), c.type, c.segments, c.hr, c.type.metForEffort(r)),
+            calories = CalorieEngine.calculate(person(), c.type, c.segments, store.hrLog(sessionId), c.type.metForEffort(r)),
         )
         store.upsertCompleted(updated)
         if (updated.syncState == SyncState.SYNCED) syncToHealth(updated) else updated
@@ -282,7 +284,7 @@ class SessionRecorder(
                 segments = segments,
                 activeSeconds = Timeline.activeSeconds(segments),
                 recorded = if (backToRecorded) null else original,
-                calories = CalorieEngine.calculate(person(), type, segments, c.hr, type.metForEffort(c.rpe)),
+                calories = CalorieEngine.calculate(person(), type, segments, store.hrLog(sessionId), type.metForEffort(c.rpe)),
             )
             store.upsertCompleted(updated)
             if (updated.syncState == SyncState.SYNCED) syncToHealth(updated) else updated

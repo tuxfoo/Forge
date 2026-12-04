@@ -151,7 +151,7 @@ class CoreLogicTest {
         val cal = CalorieResult(100.0, 150.0, 50.0, 140, 170, 1.0, "test")
         val c = CompletedSession(
             sessionId = 1000, title = "Saturday BodyPump", type = ActivityType.STRENGTH, start = 1000, end = 4600,
-            activeSeconds = 3600, segments = listOf(Segment(1000, 4600)), hr = listOf(HrSample(1005, 120)),
+            activeSeconds = 3600, segments = listOf(Segment(1000, 4600)),
             calories = cal,
             recorded = RecordedTimes(1000, 8200, listOf(Segment(1000, 2000), Segment(2000, 2100, true), Segment(2100, 8200))),
         )

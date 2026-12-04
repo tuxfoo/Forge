@@ -104,7 +104,7 @@ class HealthRepo(private val context: Context) {
      * Writes (or updates, via clientRecordId upsert) the session and its calories / HR.
      * Returns a short human-readable result.
      */
-    suspend fun writeSession(s: CompletedSession, settings: Settings): String {
+    suspend fun writeSession(s: CompletedSession, hr: List<HrSample>, settings: Settings): String {
         check(isAvailable()) { "Health Connect not available" }
         val granted = client.permissionController.getGrantedPermissions()
         // HR must be written by Forge together with the session: apps such as Everfit only treat
@@ -152,7 +152,7 @@ class HealthRepo(private val context: Context) {
                 energy = Energy.kilocalories(s.calories.totalKcal), metadata = meta("total"),
             )
         }
-        val hrSamples = s.hr.filter { it.ts in s.start..s.end }.distinctBy { it.ts }.sortedBy { it.ts }
+        val hrSamples = hr.filter { it.ts in s.start..s.end }.distinctBy { it.ts }.sortedBy { it.ts }
         if (hrSamples.isNotEmpty()) {
             extra += HeartRateRecord(
                 startTime = start, startZoneOffset = zone, endTime = end, endZoneOffset = zone,

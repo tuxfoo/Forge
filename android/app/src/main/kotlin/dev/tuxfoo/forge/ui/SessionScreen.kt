@@ -19,7 +19,9 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import dev.tuxfoo.forge.ForgeApp
+import dev.tuxfoo.forge.calc.Usual
 import dev.tuxfoo.forge.model.CompletedSession
+import dev.tuxfoo.forge.model.HrSample
 import dev.tuxfoo.forge.model.SyncState
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -66,12 +68,19 @@ fun SessionScreen(app: ForgeApp, nav: Nav, id: Long) {
                 Text(s.calories.method, style = MaterialTheme.typography.bodySmall)
             }
 
+            val comparison = remember(s, history) { Usual.compare(s, history) }
+            if (comparison != null && comparison.messages.isNotEmpty()) {
+                SectionCard("Compared to usual") { UsualNote(comparison) }
+            }
+
             EffortCard(s, enabled = !busy) { rpe ->
                 busy = true
                 scope.launch { app.recorder.rate(s.sessionId, rpe); busy = false }
             }
 
-            if (s.hr.count { it.ts in s.start..s.end } >= 2) SectionCard("Heart rate") { HrChart(s) }
+            // The log is in its own file; reload it when the class changes (late HR, edited times).
+            val hr = remember(s) { app.store.hrLog(s.sessionId).filter { it.ts in s.start..s.end } }
+            if (hr.size >= 2) SectionCard("Heart rate") { HrChart(s, hr) }
 
 
             SectionCard("Health Connect") {
@@ -145,10 +154,9 @@ private fun EffortCard(s: CompletedSession, enabled: Boolean, onRate: (Int?) -> 
 }
 
 @Composable
-private fun HrChart(s: CompletedSession) {
+private fun HrChart(s: CompletedSession, hr: List<HrSample>) {
     val line = MaterialTheme.colorScheme.primary
     val pauseColor = Color(0x44888888)
-    val hr = s.hr.filter { it.ts in s.start..s.end }
     val minHr = (hr.minOf { it.bpm } - 10).coerceAtLeast(30)
     val maxHr = hr.maxOf { it.bpm } + 10
     Canvas(Modifier.fillMaxWidth().height(160.dp)) {

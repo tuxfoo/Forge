@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import dev.tuxfoo.forge.ForgeApp
+import dev.tuxfoo.forge.calc.Usual
 import dev.tuxfoo.forge.model.CompletedSession
 import dev.tuxfoo.forge.model.SyncState
 import kotlinx.coroutines.delay
@@ -74,6 +75,11 @@ fun HomeScreen(app: ForgeApp, nav: Nav, resumeTick: Int) {
     }
 
     val toReview = history.filter { !it.reviewed && it.syncState != SyncState.SYNCED }
+    // Recomputed on resume too, so classes drop off once they're more than 7 days old.
+    val pastWeek = remember(history, resumeTick) {
+        val since = System.currentTimeMillis() / 1000 - PAST_DAYS * 86_400L
+        history.filter { it.start >= since }
+    }
 
     var nowS by remember { mutableLongStateOf(System.currentTimeMillis() / 1000) }
     LaunchedEffect(active.isNotEmpty()) {
@@ -121,6 +127,7 @@ fun HomeScreen(app: ForgeApp, nav: Nav, resumeTick: Int) {
                 items(toReview, key = { "review-${it.sessionId}" }) { s ->
                     FinishedClassCard(
                         s = s,
+                        comparison = remember(s, history) { Usual.compare(s, history) },
                         busy = writer.busy,
                         onRate = { rpe -> scope.launch { app.recorder.rate(s.sessionId, rpe) } },
                         onWrite = { writer.write(s.sessionId) },
@@ -196,14 +203,31 @@ fun HomeScreen(app: ForgeApp, nav: Nav, resumeTick: Int) {
                 }
             }
 
-            // --- history ---
+            // --- the past 7 days; the full list is on the History screen ---
             item {
-                Text("History", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Past 7 days", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (pastWeek.isNotEmpty()) {
+                    Text(
+                        "${pastWeek.size} class${if (pastWeek.size == 1) "" else "es"} · " +
+                            "${"%,d".format(pastWeek.sumOf { it.calories.activeKcal }.roundToInt())} kcal · " +
+                            formatHours(pastWeek.sumOf { it.activeSeconds }),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
-            if (history.isEmpty()) {
-                item { Text("No workouts yet. Start one from Forge on your Pebble.") }
+            when {
+                history.isEmpty() -> item { Text("No workouts yet. Start one from Forge on your Pebble.") }
+                pastWeek.isEmpty() -> item { Text("No classes in the past 7 days.") }
             }
-            items(history, key = { it.sessionId }) { s -> HistoryRow(s) { nav.go(Screen.Session(s.sessionId)) } }
+            items(pastWeek, key = { it.sessionId }) { s -> HistoryRow(s) { nav.go(Screen.Session(s.sessionId)) } }
+            if (history.isNotEmpty()) {
+                item {
+                    OutlinedButton(onClick = { nav.go(Screen.History()) }, modifier = Modifier.fillMaxWidth()) {
+                        Text("See all history (${history.size} class${if (history.size == 1) "" else "es"})")
+                    }
+                }
+            }
         }
     }
 
@@ -217,11 +241,13 @@ fun HomeScreen(app: ForgeApp, nav: Nav, resumeTick: Int) {
     }
 }
 
+private const val PAST_DAYS = 7
+
 private fun activeSecs(a: dev.tuxfoo.forge.model.ActiveSession, nowS: Long): Long =
     dev.tuxfoo.forge.calc.Timeline.activeSeconds(dev.tuxfoo.forge.calc.Timeline.build(a.sessionId, nowS, a.events))
 
 @Composable
-private fun HistoryRow(s: CompletedSession, onClick: () -> Unit) {
+internal fun HistoryRow(s: CompletedSession, onClick: () -> Unit) {
     OutlinedCard(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -259,6 +285,7 @@ private fun HistoryRow(s: CompletedSession, onClick: () -> Unit) {
 @Composable
 private fun FinishedClassCard(
     s: CompletedSession,
+    comparison: Usual.Comparison?,
     busy: Boolean,
     onRate: (Int?) -> Unit,
     onWrite: () -> Unit,
@@ -280,6 +307,7 @@ private fun FinishedClassCard(
                 Text("${s.calories.activeKcal.roundToInt()} kcal", fontWeight = FontWeight.Bold)
                 IconButton(enabled = !busy, onClick = onEdit) { Icon(Icons.Default.Edit, "Edit name, type or times") }
             }
+            comparison?.let { UsualNote(it) }
             IntensityPicker(s, enabled = !busy, onRate = { onRate(it) })
             if (s.syncState == SyncState.FAILED && s.syncMessage.isNotEmpty()) {
                 Text(s.syncMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)

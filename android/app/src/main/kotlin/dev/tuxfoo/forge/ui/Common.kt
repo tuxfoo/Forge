@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.tuxfoo.forge.calc.Usual
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -67,3 +68,17 @@ fun formatDuration(secs: Long): String {
 
 private val dateFmt = DateTimeFormatter.ofPattern("EEE d MMM, HH:mm")
 fun formatDate(epochS: Long): String = dateFmt.format(Instant.ofEpochSecond(epochS).atZone(ZoneId.systemDefault()))
+
+/** "You burned N kcal more than usual for Spin." etc.; draws nothing when the class was typical. */
+@Composable
+fun UsualNote(c: Usual.Comparison) {
+    if (c.messages.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        c.messages.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        Text(
+            "Compared with ${c.baseline.description}.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}

@@ -12,8 +12,9 @@ import kotlinx.coroutines.flow.update
 import java.io.File
 
 /**
- * Small file-backed store. Everything is tiny (a handful of classes, a few hundred sessions), so
- * whole-file JSON rewrites are simpler and safer than a database. Writes are atomic (tmp + rename).
+ * Small file-backed store. Everything is small (a handful of classes, a few hundred class summaries
+ * a year), so whole-file JSON rewrites are simpler and safer than a database. Writes are atomic
+ * (tmp + rename). Heart-rate logs are stored per class by [HistoryFiles].
  */
 class Store(context: Context) {
     private val dir = File(context.filesDir, "forge").apply { mkdirs() }
@@ -31,7 +32,9 @@ class Store(context: Context) {
     private val _active = MutableStateFlow(load("active.json", emptyList()) { JsonCodec.actives(it) })
     val active: StateFlow<List<ActiveSession>> = _active.asStateFlow()
 
-    private val _history = MutableStateFlow(load("history.json", emptyList()) { JsonCodec.completedList(it) })
+    private val historyFiles = HistoryFiles(dir) { name, e -> Log.e("ForgeStore", "Corrupt $name", e) }
+
+    private val _history = MutableStateFlow(historyFiles.loadHistory())
     val history: StateFlow<List<CompletedSession>> = _history.asStateFlow()
 
     private fun <T> load(name: String, default: T, parse: (String) -> T): T {
@@ -89,11 +92,18 @@ class Store(context: Context) {
 
     fun upsertCompleted(c: CompletedSession) = synchronized(lock) {
         _history.update { list -> (list.filter { it.sessionId != c.sessionId } + c).sortedByDescending { it.start } }
-        save("history.json", JsonCodec.completedList(_history.value))
+        historyFiles.saveHistory(_history.value)
     }
 
     fun deleteCompleted(sessionId: Long) = synchronized(lock) {
         _history.update { list -> list.filter { it.sessionId != sessionId } }
-        save("history.json", JsonCodec.completedList(_history.value))
+        historyFiles.saveHistory(_history.value)
+        historyFiles.deleteHr(sessionId)
     }
+
+    /** The full heart-rate log the watch recorded for a finished class (empty if it had none). */
+    fun hrLog(sessionId: Long): List<HrSample> = synchronized(lock) { historyFiles.readHr(sessionId) }
+
+    /** Save a class's HR log before its summary, so a summary never points at a missing log. */
+    fun saveHrLog(sessionId: Long, hr: List<HrSample>) = synchronized(lock) { historyFiles.writeHr(sessionId, hr) }
 }

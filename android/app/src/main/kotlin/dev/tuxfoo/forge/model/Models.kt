@@ -149,8 +149,8 @@ data class CompletedSession(
     val end: Long,
     val activeSeconds: Long,
     val segments: List<Segment>,
-    /** Complete HR log recorded on the watch. */
-    val hr: List<HrSample>,
+    // The class's full heart-rate log lives in its own file (Store.hrLog), so the history list
+    // stays small to load and save even after years of classes.
     val calories: CalorieResult,
     /** Intensity 1-10 (1 very easy, 10 all-out); null = not rated, i.e. the type's default. */
     val rpe: Int? = null,
