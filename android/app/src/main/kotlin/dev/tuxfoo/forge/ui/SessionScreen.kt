@@ -24,6 +24,7 @@ import dev.tuxfoo.forge.model.SyncState
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SessionScreen(app: ForgeApp, nav: Nav, id: Long) {
     val history by app.store.history.collectAsState()
@@ -84,7 +85,8 @@ fun SessionScreen(app: ForgeApp, nav: Nav, id: Long) {
                     busy = true
                     scope.launch { block(); busy = false }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // FlowRow: the second button wraps to its own line instead of squashing its label.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     when (s.syncState) {
                         SyncState.SYNCED -> OutlinedButton(enabled = !busy, onClick = { act { app.recorder.unsync(s.sessionId) } }) {
                             Text("Remove from Health Connect")
