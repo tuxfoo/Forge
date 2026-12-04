@@ -8,6 +8,25 @@ On the watch you pick a class, press start, and press stop when it ends. No roun
 - `android/`: companion app (Kotlin + Compose). It talks to the watch through PebbleKit2, so it works with Gravel, Cobble and the Core app. It needs no Google Play services.
 - `tools/`: desktop test harness (a fake phone for the Pebble emulator).
 
+## Screenshots
+
+Emulator screenshots with made-up data.
+
+| Watch: class list | Watch: during a class |
+|---|---|
+| <img src="docs/screenshots/watch-classes.png" width="200" alt="Forge class list on the watch"> | <img src="docs/screenshots/watch-workout.png" width="200" alt="Forge workout screen with the large clock, elapsed time, heart rate and calories"> |
+
+| Finished class | History | Class details | Classes |
+|---|---|---|---|
+| <img src="docs/screenshots/phone-home.png" width="200" alt="A finished class with its intensity rating and Write to Health Connect"> | <img src="docs/screenshots/phone-history.png" width="200" alt="Body metrics and class history"> | <img src="docs/screenshots/phone-class-detail.png" width="200" alt="Heart-rate chart and Health Connect status of a class"> | <img src="docs/screenshots/phone-classes.png" width="200" alt="The list of classes shown on the watch"> |
+
+## Download
+
+Get the latest **phone app** (`.apk`) and **watch app** (`.pbw`) from **[Releases](https://github.com/tuxfoo/Forge/releases)**.
+
+- **Phone:** install the `.apk`. Forge isn't on Google Play.
+- **Watch:** open the `.pbw` on your phone with your Pebble app (Gravel, Cobble or the Core app) to install it on the watch.
+
 ## Using it
 
 **Watch**
@@ -16,7 +35,7 @@ On the watch you pick a class, press start, and press stop when it ends. No roun
    - **SELECT** pauses or resumes.
    - **BACK** opens *Finish & save / Discard*.
    - The screen shows elapsed time, live HR, calories and the clock.
-3. **Settings** (bottom of the class list) → *Workout screen*: press SELECT to switch between **Compact** and **Large clock**, which is the same screen with a much bigger time of day.
+3. **Settings** (bottom of the class list) → *Workout screen*: press SELECT to switch between **Large clock** (the default: a big time of day at the top) and **Compact**, which is the same screen with a smaller clock.
 4. **Waiting to sync:** while any finished class hasn't reached the phone yet, a row such as *2 waiting to sync* sits at the top of the class list. Open it to see those classes and use **Send now** to retry straight away instead of waiting for the next automatic retry. The row disappears once the phone has everything.
 5. The watch holds heart rate for 2 unsent classes. If both are still waiting and you start another, it warns you first that starting would erase the heart rate of the oldest one (*Cancel* / *Start anyway*). Its times still reach the phone.
 6. You can leave the Forge app mid-class: heart rate keeps recording in the background, and reopening Forge carries on.
@@ -78,6 +97,8 @@ cd watch && pebble build            # -> watch/build/watch.pbw
 cd android && ./gradlew assembleDebug testDebugUnitTest
 # -> android/app/build/outputs/apk/debug/app-debug.apk  (package dev.tuxfoo.forge.debug)
 ```
+
+GitHub Actions builds both on every push (`.github/workflows/build.yml`). Pushing a tag starting with `v` (e.g. `v1.0.0`) publishes them as a release.
 
 ## Testing on the desktop
 
